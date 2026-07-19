@@ -152,11 +152,12 @@ export function useGoalSort(): {
  * Build a hierarchical goal tree from flat store data.
  */
 export function useGoalTree(): GoalTreeNode[] {
-  const goals = useGoalStore((state) =>
-    Object.values(state.goals).filter((g) => g.deletedAt === null)
-  );
+  const raw = useGoalStore((state) => state.goals);
 
-  return useMemo(() => buildGoalTree(goals), [goals]);
+  return useMemo(
+    () => buildGoalTree(Object.values(raw).filter((g) => g.deletedAt === null)),
+    [raw]
+  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -174,11 +175,10 @@ export function useGoalStats(): {
   byStatus: Record<string, number>;
   averageProgress: number;
 } {
-  const goals = useGoalStore((state) =>
-    Object.values(state.goals).filter((g) => g.deletedAt === null)
-  );
+  const raw = useGoalStore((state) => state.goals);
 
   return useMemo(() => {
+    const goals = Object.values(raw).filter((g) => g.deletedAt === null);
     const active = goals.filter((g) => g.status === "active");
     const completed = goals.filter((g) => g.status === "completed");
     const overdue = getOverdueGoals(goals);
@@ -197,7 +197,7 @@ export function useGoalStats(): {
       byStatus: countByStatus(goals),
       averageProgress: avgProgress,
     };
-  }, [goals]);
+  }, [raw]);
 }
 
 /* -------------------------------------------------------------------------- */

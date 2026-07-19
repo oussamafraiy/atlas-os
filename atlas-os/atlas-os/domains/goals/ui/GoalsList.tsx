@@ -11,7 +11,7 @@
 "use client";
 
 import { useState } from "react";
-import type { GoalSummary, GoalSortField, SortDirection } from "../goal.types";
+import type {  GoalSortField } from "../goal.types";
 import { useGoalsList, useGoalFilters, useGoalSort } from "../goal.hooks";
 import { GoalCard } from "./GoalCard";
 import { CardCompound as Card } from "@/design-system/components/primitives/Card";

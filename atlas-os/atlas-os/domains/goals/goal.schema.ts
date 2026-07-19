@@ -64,6 +64,7 @@ export const updateGoalSchema = z.object({
   tags: z.array(z.string().max(50)).max(20).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
   confidence: z.number().min(0).max(1).optional(),
+  progress: z.number().min(0).max(100).optional(),
   sortOrder: z.number().int().min(0).optional(),
 });
 

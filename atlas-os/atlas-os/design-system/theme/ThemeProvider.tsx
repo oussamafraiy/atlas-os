@@ -13,7 +13,7 @@
 
 "use client";
 
-import { type ReactNode, useEffect, useId } from "react";
+import { type ReactNode, useEffect } from "react";
 import { generateFullCss } from "./css-variables";
 
 interface ThemeProviderProps {
@@ -62,8 +62,6 @@ function injectDesignSystemStyles(injectTarget?: HTMLElement): () => void {
  * Does NOT render any DOM elements — it only manages side effects.
  */
 export function ThemeProvider({ children, injectTarget }: ThemeProviderProps) {
-  const id = useId();
-
   useEffect(() => {
     const cleanup = injectDesignSystemStyles(injectTarget);
     return cleanup;

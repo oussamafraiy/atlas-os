@@ -10,12 +10,11 @@
 
 "use client";
 
+import { memo } from "react";
 import type { GoalSummary } from "../goal.types";
 import { CardCompound as Card } from "@/design-system/components/primitives/Card";
 import { Button } from "@/design-system/components/primitives/Button";
-import { Badge } from "@/design-system/components/primitives/Badge";
 import { Stack } from "@/design-system/components/layout/Stack";
-import { Grid } from "@/design-system/components/layout/Grid";
 import { semanticColors } from "@/design-system/tokens/colors";
 import { textStyles } from "@/design-system/tokens/typography";
 import { semanticSpacing } from "@/design-system/tokens/spacing";
@@ -61,7 +60,7 @@ interface GoalCardProps {
   onDelete?: (id: string) => void;
 }
 
-export function GoalCard({ goal, onSelect, onEdit, onDelete }: GoalCardProps) {
+export const GoalCard = memo(function GoalCard({ goal, onSelect, onEdit, onDelete }: GoalCardProps) {
   const priority = priorityConfig[goal.priority] ?? priorityConfig.medium;
   const timeframeLabel = timeframeLabels[goal.timeframe] ?? goal.timeframe;
 
@@ -218,4 +217,4 @@ export function GoalCard({ goal, onSelect, onEdit, onDelete }: GoalCardProps) {
       </Stack>
     </Card>
   );
-}
+});

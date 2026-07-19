@@ -6,7 +6,7 @@
 
 "use client";
 
-import type { TaskStatus, TaskPriority, TaskFilters as TaskFiltersType } from "../task.types";
+import type { TaskStatus, TaskPriority, TaskFilters } from "../task.types";
 import { Input } from "@/design-system/components/primitives/Input";
 import { Button } from "@/design-system/components/primitives/Button";
 import { Stack } from "@/design-system/components/layout/Stack";

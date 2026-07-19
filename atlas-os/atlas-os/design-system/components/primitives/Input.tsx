@@ -99,7 +99,7 @@ export const Input = forwardRef<ElementRef<"input">, InputProps>(
       fullWidth = false,
       disabled,
       id: externalId,
-      style,
+      
       ...props
     },
     ref

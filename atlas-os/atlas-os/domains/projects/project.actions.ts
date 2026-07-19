@@ -22,136 +22,140 @@ import {
   type UpdateProjectInput,
 } from "./project.schema";
 
-/* -------------------------------------------------------------------------- */
-/*  ID Generation                                                             */
-/* -------------------------------------------------------------------------- */
+import { serviceMutation } from "@/lib/services/mutation-bridge";
+import { projectService } from "@/lib/services/projects.service";
+import type { ProjectRow } from "@/lib/services/repositories/projects.repository";
 
-/** Generate a simple unique ID (replace with ULID/cuid in production) */
-function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
-}
-
-/** Get current ISO timestamp */
-function now(): string {
-  return new Date().toISOString();
+function toProject(r: ProjectRow): Project {
+  return {
+    id: r.id,
+    userId: r.user_id,
+    goalId: r.goal_id,
+    title: r.title,
+    description: r.description,
+    status: r.status as ProjectStatus,
+    priority: r.priority as ProjectPriority,
+    targetDate: r.target_date,
+    completedAt: r.completed_at,
+    startDate: r.start_date,
+    progress: r.progress,
+    confidence: r.confidence,
+    sortOrder: r.sort_order,
+    tags: r.tags,
+    color: r.color,
+    taskCount: 0,
+    completedTaskCount: 0,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    deletedAt: r.deleted_at,
+    deletedBy: r.deleted_by,
+    version: r.version,
+  };
 }
 
 /* -------------------------------------------------------------------------- */
 /*  Project Actions                                                           */
 /* -------------------------------------------------------------------------- */
 
-/**
- * Create a new project with validation.
- */
-export function createProject(input: CreateProjectInput): Project {
+export async function createProject(input: CreateProjectInput): Promise<Project | null> {
   const parsed = createProjectSchema.parse(input);
 
-  const project: Project = {
-    id: generateId(),
-    userId: "current-user", // TODO: replace with actual auth context
-    goalId: parsed.goalId,
-    title: parsed.title,
-    description: parsed.description,
-    status: ProjectStatus.Planning,
-    priority: parsed.priority,
-    targetDate: parsed.targetDate,
-    startDate: parsed.startDate,
-    completedAt: null,
-    progress: 0,
-    confidence: 1,
-    sortOrder: 0,
-    tags: parsed.tags,
-    color: parsed.color,
-    taskCount: 0,
-    completedTaskCount: 0,
-    createdAt: now(),
-    updatedAt: now(),
-    deletedAt: null,
-    deletedBy: null,
-    version: 1,
-  };
+  const result = await serviceMutation(
+    () => projectService.create(parsed, "current-user", "current-workspace"),
+    {
+      onSuccess: (data) => {
+        useProjectStore.getState().addProject(toProject(data as ProjectRow));
+        useProjectStore.getState().setLoading(false);
+      },
+      setError: useProjectStore.getState().setError,
+    }
+  );
 
-  useProjectStore.getState().addProject(project);
-  return project;
+  if (result.success && result.data) {
+    return toProject(result.data as ProjectRow);
+  }
+  return null;
 }
 
-/**
- * Update an existing project with partial validation.
- */
-export function updateProject(input: UpdateProjectInput): Project | null {
+export async function updateProject(input: UpdateProjectInput): Promise<Project | null> {
   const parsed = updateProjectSchema.parse(input);
-  const store = useProjectStore.getState();
-  const existing = store.projects[parsed.id];
-  if (!existing) return null;
+  const { id, ...updates } = parsed;
 
-  const updated: Project = {
-    ...existing,
-    ...parsed,
-    updatedAt: now(),
-    version: existing.version + 1,
-  };
+  const result = await serviceMutation(
+    () => projectService.update(id, updates),
+    {
+      onSuccess: (data) => {
+        useProjectStore.getState().updateProject(id, toProject(data as ProjectRow));
+        useProjectStore.getState().setLoading(false);
+      },
+      setError: useProjectStore.getState().setError,
+    }
+  );
 
-  store.updateProject(parsed.id, updated);
-  return updated;
+  if (result.success && result.data) {
+    return toProject(result.data as ProjectRow);
+  }
+  return null;
 }
 
-/**
- * Archive a project (soft delete).
- */
-export function archiveProject(id: string): void {
+export async function archiveProject(id: string): Promise<void> {
+  await serviceMutation(
+    () => projectService.archive(id, "current-user"),
+    {
+      onSuccess: () => {
+        const store = useProjectStore.getState();
+        store.updateProject(id, { status: ProjectStatus.Cancelled, deletedAt: new Date().toISOString(), deletedBy: "current-user" });
+        store.setLoading(false);
+      },
+      setError: useProjectStore.getState().setError,
+    }
+  );
+}
+
+export async function completeProject(id: string): Promise<void> {
   const store = useProjectStore.getState();
   const existing = store.projects[id];
   if (!existing) return;
 
-  store.updateProject(id, {
-    status: ProjectStatus.Cancelled,
-    deletedAt: now(),
-    deletedBy: "current-user",
-  });
+  await serviceMutation(
+    () => projectService.update(id, { status: "completed", completed_at: new Date().toISOString(), progress: 100 }),
+    {
+      onSuccess: () => {
+        store.updateProject(id, { status: ProjectStatus.Completed, completedAt: new Date().toISOString(), progress: 100 });
+        store.setLoading(false);
+      },
+      setError: store.setError,
+    }
+  );
 }
 
-/**
- * Complete a project.
- */
-export function completeProject(id: string): void {
-  const store = useProjectStore.getState();
-  const existing = store.projects[id];
-  if (!existing) return;
-
-  store.updateProject(id, {
-    status: ProjectStatus.Completed,
-    completedAt: now(),
-    progress: 100,
-  });
-}
-
-/**
- * Duplicate a project.
- */
-export function duplicateProject(id: string): Project | null {
+export async function duplicateProject(id: string): Promise<Project | null> {
   const store = useProjectStore.getState();
   const original = store.projects[id];
   if (!original) return null;
 
-  const newId = generateId();
-  const timestamp = now();
+  const result = await serviceMutation(
+    () => projectService.create({
+      title: `${original.title} (Copy)`,
+      description: original.description,
+      priority: original.priority,
+      goalId: null,
+      targetDate: null,
+      startDate: null,
+      tags: [],
+      color: null,
+    }, "current-user", "current-workspace"),
+    {
+      onSuccess: (data) => {
+        store.addProject(toProject(data as ProjectRow));
+        store.setLoading(false);
+      },
+      setError: store.setError,
+    }
+  );
 
-  const duplicate: Project = {
-    ...original,
-    id: newId,
-    title: `${original.title} (Copy)`,
-    status: ProjectStatus.Planning,
-    progress: 0,
-    completedAt: null,
-    taskCount: 0,
-    completedTaskCount: 0,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-    deletedAt: null,
-    deletedBy: null,
-    version: 1,
-  };
-
-  store.addProject(duplicate);
-  return duplicate;
+  if (result.success && result.data) {
+    return toProject(result.data as ProjectRow);
+  }
+  return null;
 }

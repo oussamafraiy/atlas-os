@@ -26,211 +26,223 @@ import {
   createGoalSchema,
   updateGoalSchema,
   createKeyResultSchema,
-  updateKeyResultSchema,
+  
   createMilestoneSchema,
-  updateMilestoneSchema,
+  
   createGoalNoteSchema,
   type CreateGoalInput,
   type UpdateGoalInput,
   type CreateKeyResultInput,
-  type UpdateKeyResultInput,
   type CreateMilestoneInput,
-  type UpdateMilestoneInput,
   type CreateGoalNoteInput,
 } from "./goal.schema";
 
-/* -------------------------------------------------------------------------- */
-/*  ID Generation                                                             */
-/* -------------------------------------------------------------------------- */
+import { serviceMutation } from "@/lib/services/mutation-bridge";
+import { goalService, keyResultService, milestoneService } from "@/lib/services/goals.service";
+import type { GoalRow, KeyResultRow, MilestoneRow } from "@/lib/services/repositories/goals.repository";
 
-/** Generate a simple unique ID (replace with ULID/cuid in production) */
-function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+function toGoal(r: GoalRow): Goal {
+  return {
+    id: r.id,
+    userId: r.user_id,
+    title: r.title,
+    description: r.description,
+    status: r.status as GoalStatus,
+    priority: r.priority as GoalPriority,
+    visibility: r.visibility as GoalVisibility,
+    timeframe: r.timeframe as GoalTimeframe,
+    targetDate: r.target_date,
+    completedAt: r.completed_at,
+    startDate: r.start_date,
+    progress: r.progress,
+    confidence: r.confidence,
+    parentGoalId: r.parent_goal_id,
+    sortOrder: r.sort_order,
+    tags: r.tags,
+    color: r.color,
+    keyResults: [],
+    milestones: [],
+    notes: [],
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    deletedAt: r.deleted_at,
+    deletedBy: r.deleted_by,
+    version: r.version,
+  };
 }
 
-/** Get current ISO timestamp */
-function now(): string {
-  return new Date().toISOString();
+function toKeyResult(r: KeyResultRow): KeyResult {
+  return {
+    id: r.id,
+    goalId: r.goal_id,
+    title: r.title,
+    description: r.description,
+    currentValue: r.current_value,
+    startValue: r.start_value,
+    targetValue: r.target_value,
+    unit: r.unit,
+    status: r.status as KeyResultStatus,
+    sortOrder: r.sort_order,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    deletedAt: r.deleted_at,
+    deletedBy: r.deleted_by,
+  };
+}
+
+function toMilestone(r: MilestoneRow): Milestone {
+  return {
+    id: r.id,
+    goalId: r.goal_id,
+    title: r.title,
+    description: r.description,
+    dueDate: r.due_date,
+    status: r.status as MilestoneStatus,
+    achievedAt: r.achieved_at,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    deletedAt: r.deleted_at,
+    deletedBy: r.deleted_by,
+  };
 }
 
 /* -------------------------------------------------------------------------- */
 /*  Goal Actions                                                              */
 /* -------------------------------------------------------------------------- */
 
-/**
- * Create a new goal with validation.
- */
-export function createGoal(input: CreateGoalInput): Goal {
+export async function createGoal(input: CreateGoalInput): Promise<Goal | null> {
   const parsed = createGoalSchema.parse(input);
 
-  const goal: Goal = {
-    id: generateId(),
-    userId: "current-user", // TODO: replace with actual auth context
-    title: parsed.title,
-    description: parsed.description,
-    status: GoalStatus.Draft,
-    priority: parsed.priority,
-    visibility: parsed.visibility,
-    timeframe: parsed.timeframe,
-    targetDate: parsed.targetDate,
-    startDate: parsed.startDate,
-    completedAt: null,
-    progress: 0,
-    confidence: 1,
-    parentGoalId: parsed.parentGoalId,
-    sortOrder: 0,
-    tags: parsed.tags,
-    color: parsed.color,
-    keyResults: [],
-    milestones: [],
-    notes: [],
-    createdAt: now(),
-    updatedAt: now(),
-    deletedAt: null,
-    deletedBy: null,
-    version: 1,
-  };
+  const result = await serviceMutation(
+    () => goalService.create(parsed, "current-user", "current-workspace"),
+    {
+      onSuccess: (data) => {
+        useGoalStore.getState().addGoal(toGoal(data as GoalRow));
+        useGoalStore.getState().setLoading(false);
+      },
+      setError: useGoalStore.getState().setError,
+    }
+  );
 
-  useGoalStore.getState().addGoal(goal);
-  return goal;
+  if (result.success && result.data) {
+    return toGoal(result.data as GoalRow);
+  }
+  return null;
 }
 
-/**
- * Update an existing goal with partial validation.
- */
-export function updateGoal(input: UpdateGoalInput): Goal | null {
+export async function updateGoal(input: UpdateGoalInput): Promise<Goal | null> {
   const parsed = updateGoalSchema.parse(input);
-  const store = useGoalStore.getState();
-  const existing = store.goals[parsed.id];
-  if (!existing) return null;
+  const { id, ...updates } = parsed;
 
-  const updated: Goal = {
-    ...existing,
-    ...parsed,
-    updatedAt: now(),
-    version: existing.version + 1,
-  };
+  const result = await serviceMutation(
+    () => goalService.update(id, updates),
+    {
+      onSuccess: (data) => {
+        useGoalStore.getState().updateGoal(id, toGoal(data as GoalRow));
+        useGoalStore.getState().setLoading(false);
+      },
+      setError: useGoalStore.getState().setError,
+    }
+  );
 
-  store.updateGoal(parsed.id, updated);
-  return updated;
+  if (result.success && result.data) {
+    return toGoal(result.data as GoalRow);
+  }
+  return null;
 }
 
-/**
- * Archive a goal (soft delete).
- */
-export function archiveGoal(id: string): void {
+export async function archiveGoal(id: string): Promise<void> {
+  await serviceMutation(
+    () => goalService.archive(id, "current-user"),
+    {
+      onSuccess: () => {
+        const store = useGoalStore.getState();
+        store.updateGoal(id, { status: GoalStatus.Archived, deletedAt: new Date().toISOString(), deletedBy: "current-user" });
+        store.setLoading(false);
+      },
+      setError: useGoalStore.getState().setError,
+    }
+  );
+}
+
+export async function completeGoal(id: string): Promise<void> {
   const store = useGoalStore.getState();
   const existing = store.goals[id];
   if (!existing) return;
 
-  store.updateGoal(id, {
-    status: GoalStatus.Archived,
-    deletedAt: now(),
-    deletedBy: "current-user",
-  });
+  await serviceMutation(
+    () => goalService.update(id, { status: "completed", completed_at: new Date().toISOString() }),
+    {
+      onSuccess: () => {
+        store.updateGoal(id, { status: GoalStatus.Completed, completedAt: new Date().toISOString() });
+        store.setLoading(false);
+      },
+      setError: useGoalStore.getState().setError,
+    }
+  );
 }
 
-/**
- * Complete a goal.
- */
-export function completeGoal(id: string): void {
-  const store = useGoalStore.getState();
-  const existing = store.goals[id];
-  if (!existing) return;
-
-  store.updateGoal(id, {
-    status: GoalStatus.Completed,
-    completedAt: now(),
-  });
-}
-
-/**
- * Duplicate a goal with all its key results and milestones.
- */
-export function duplicateGoal(id: string): Goal | null {
+export async function duplicateGoal(id: string): Promise<Goal | null> {
   const store = useGoalStore.getState();
   const original = store.goals[id];
   if (!original) return null;
 
-  const newId = generateId();
-  const timestamp = now();
+  const result = await serviceMutation(
+    () => goalService.create({
+      title: `${original.title} (Copy)`,
+      description: original.description,
+      priority: original.priority,
+      visibility: original.visibility,
+      timeframe: original.timeframe,
+      targetDate: original.targetDate,
+      startDate: null,
+      parentGoalId: null,
+      tags: original.tags,
+      color: original.color,
+    }, "current-user", "current-workspace"),
+    {
+      onSuccess: (data) => {
+        store.addGoal(toGoal(data as GoalRow));
+        store.setLoading(false);
+      },
+      setError: useGoalStore.getState().setError,
+    }
+  );
 
-  const duplicate: Goal = {
-    ...original,
-    id: newId,
-    title: `${original.title} (Copy)`,
-    status: GoalStatus.Draft,
-    progress: 0,
-    completedAt: null,
-    keyResults: original.keyResults.map((kr) => ({
-      ...kr,
-      id: generateId(),
-      goalId: newId,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    })),
-    milestones: original.milestones.map((m) => ({
-      ...m,
-      id: generateId(),
-      goalId: newId,
-      status: MilestoneStatus.Pending,
-      achievedAt: null,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    })),
-    notes: [],
-    createdAt: timestamp,
-    updatedAt: timestamp,
-    deletedAt: null,
-    deletedBy: null,
-    version: 1,
-  };
-
-  store.addGoal(duplicate);
-  return duplicate;
+  if (result.success && result.data) {
+    return toGoal(result.data as GoalRow);
+  }
+  return null;
 }
 
 /* -------------------------------------------------------------------------- */
 /*  Key Result Actions                                                        */
 /* -------------------------------------------------------------------------- */
 
-/**
- * Add a key result to a goal.
- */
-export function addKeyResult(input: CreateKeyResultInput): KeyResult | null {
+export async function addKeyResult(input: CreateKeyResultInput): Promise<KeyResult | null> {
   const parsed = createKeyResultSchema.parse(input);
   const store = useGoalStore.getState();
 
   if (!store.goals[parsed.goalId]) return null;
 
-  const keyResult: KeyResult = {
-    id: generateId(),
-    goalId: parsed.goalId,
-    title: parsed.title,
-    description: parsed.description,
-    startValue: parsed.startValue,
-    targetValue: parsed.targetValue,
-    currentValue: parsed.currentValue,
-    unit: parsed.unit,
-    status: KeyResultStatus.NotStarted,
-    sortOrder: Object.values(store.keyResults).filter((kr) => kr.goalId === parsed.goalId).length,
-    createdAt: now(),
-    updatedAt: now(),
-    deletedAt: null,
-    deletedBy: null,
-  };
+  const result = await serviceMutation(
+    () => keyResultService.create(parsed),
+    {
+      onSuccess: (data) => {
+        store.addKeyResult(toKeyResult(data as KeyResultRow));
+        store.setLoading(false);
+      },
+      setError: store.setError,
+    }
+  );
 
-  store.addKeyResult(keyResult);
-  return keyResult;
+  if (result.success && result.data) {
+    return toKeyResult(result.data as KeyResultRow);
+  }
+  return null;
 }
 
-/**
- * Update a key result's current value and auto-compute status.
- */
-export function updateKeyResultProgress(
-  id: string,
-  currentValue: number
-): KeyResult | null {
+export async function updateKeyResultProgress(id: string, currentValue: number): Promise<KeyResult | null> {
   const store = useGoalStore.getState();
   const existing = store.keyResults[id];
   if (!existing) return null;
@@ -247,110 +259,123 @@ export function updateKeyResultProgress(
     status = KeyResultStatus.AtRisk;
   }
 
-  const updated: KeyResult = {
-    ...existing,
-    currentValue,
-    status,
-    updatedAt: now(),
-  };
+  const result = await serviceMutation(
+    () => keyResultService.update(id, { current_value: currentValue, status }),
+    {
+      onSuccess: () => {
+        store.updateKeyResult(id, { currentValue, status });
+        store.setLoading(false);
+      },
+      setError: store.setError,
+    }
+  );
 
-  store.updateKeyResult(id, updated);
-  return updated;
+  if (result.success && result.data) {
+    return toKeyResult(result.data as KeyResultRow);
+  }
+  return null;
 }
 
-/**
- * Remove a key result.
- */
-export function removeKeyResult(id: string): void {
-  useGoalStore.getState().removeKeyResult(id);
+export async function removeKeyResult(id: string): Promise<void> {
+  const store = useGoalStore.getState();
+  await serviceMutation(
+    () => keyResultService.delete(id),
+    {
+      onSuccess: () => {
+        store.removeKeyResult(id);
+        store.setLoading(false);
+      },
+      setError: store.setError,
+    }
+  );
 }
 
 /* -------------------------------------------------------------------------- */
 /*  Milestone Actions                                                         */
 /* -------------------------------------------------------------------------- */
 
-/**
- * Add a milestone to a goal.
- */
-export function addMilestone(input: CreateMilestoneInput): Milestone | null {
+export async function addMilestone(input: CreateMilestoneInput): Promise<Milestone | null> {
   const parsed = createMilestoneSchema.parse(input);
   const store = useGoalStore.getState();
 
   if (!store.goals[parsed.goalId]) return null;
 
-  const milestone: Milestone = {
-    id: generateId(),
-    goalId: parsed.goalId,
-    title: parsed.title,
-    description: parsed.description,
-    dueDate: parsed.dueDate,
-    status: MilestoneStatus.Pending,
-    achievedAt: null,
-    createdAt: now(),
-    updatedAt: now(),
-    deletedAt: null,
-    deletedBy: null,
-  };
+  const result = await serviceMutation(
+    () => milestoneService.create(parsed),
+    {
+      onSuccess: (data) => {
+        store.addMilestone(toMilestone(data as MilestoneRow));
+        store.setLoading(false);
+      },
+      setError: store.setError,
+    }
+  );
 
-  store.addMilestone(milestone);
-  return milestone;
+  if (result.success && result.data) {
+    return toMilestone(result.data as MilestoneRow);
+  }
+  return null;
 }
 
-/**
- * Mark a milestone as achieved.
- */
-export function achieveMilestone(id: string): Milestone | null {
+export async function achieveMilestone(id: string): Promise<Milestone | null> {
   const store = useGoalStore.getState();
   const existing = store.milestones[id];
   if (!existing) return null;
 
-  const updated: Milestone = {
-    ...existing,
-    status: MilestoneStatus.Achieved,
-    achievedAt: now(),
-    updatedAt: now(),
-  };
+  const result = await serviceMutation(
+    () => milestoneService.update(id, { status: "achieved", achieved_at: new Date().toISOString() }),
+    {
+      onSuccess: () => {
+        store.updateMilestone(id, { status: MilestoneStatus.Achieved, achievedAt: new Date().toISOString() });
+        store.setLoading(false);
+      },
+      setError: store.setError,
+    }
+  );
 
-  store.updateMilestone(id, updated);
-  return updated;
+  if (result.success && result.data) {
+    return toMilestone(result.data as MilestoneRow);
+  }
+  return null;
 }
 
-/**
- * Remove a milestone.
- */
-export function removeMilestone(id: string): void {
-  useGoalStore.getState().removeMilestone(id);
+export async function removeMilestone(id: string): Promise<void> {
+  const store = useGoalStore.getState();
+  await serviceMutation(
+    () => milestoneService.delete(id),
+    {
+      onSuccess: () => {
+        store.removeMilestone(id);
+        store.setLoading(false);
+      },
+      setError: store.setError,
+    }
+  );
 }
 
 /* -------------------------------------------------------------------------- */
 /*  Goal Note Actions                                                         */
 /* -------------------------------------------------------------------------- */
 
-/**
- * Add a note to a goal.
- */
-export function addGoalNote(input: CreateGoalNoteInput): GoalNote | null {
+export async function addGoalNote(input: CreateGoalNoteInput): Promise<GoalNote | null> {
   const parsed = createGoalNoteSchema.parse(input);
   const store = useGoalStore.getState();
 
   if (!store.goals[parsed.goalId]) return null;
 
   const note: GoalNote = {
-    id: generateId(),
+    id: `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`,
     goalId: parsed.goalId,
     content: parsed.content,
     type: parsed.type,
-    createdAt: now(),
-    updatedAt: now(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   };
 
   store.addGoalNote(note);
   return note;
 }
 
-/**
- * Remove a note.
- */
-export function removeGoalNote(id: string): void {
+export async function removeGoalNote(id: string): Promise<void> {
   useGoalStore.getState().removeGoalNote(id);
 }

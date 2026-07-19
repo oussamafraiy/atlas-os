@@ -32,8 +32,6 @@ export interface StackProps extends HTMLAttributes<HTMLDivElement> {
   spacing?: StackSpacing;
   /** Cross-axis alignment */
   align?: StackAlignment;
-  /** Whether to stretch children to fill the cross-axis */
-  stretch?: boolean;
   /** Show a divider between each child */
   dividers?: boolean;
   /** Wrap children when they overflow */
@@ -52,7 +50,6 @@ export const Stack = forwardRef<ElementRef<"div">, StackProps>(
       orientation = "vertical",
       spacing = "md",
       align = "stretch",
-      stretch = true,
       dividers = false,
       wrap = false,
       inline = false,

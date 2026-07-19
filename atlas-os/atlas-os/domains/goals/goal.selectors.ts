@@ -6,7 +6,7 @@
  * via the useGoalSelectors hook.
  */
 
-import type { Goal, GoalSummary, GoalTreeNode, GoalFilters, GoalSortConfig, KeyResult, Milestone } from "./goal.types";
+import type { Goal, GoalSummary, GoalTreeNode, GoalFilters, GoalSortConfig, KeyResult } from "./goal.types";
 import { GoalStatus } from "./goal.types";
 
 /* -------------------------------------------------------------------------- */

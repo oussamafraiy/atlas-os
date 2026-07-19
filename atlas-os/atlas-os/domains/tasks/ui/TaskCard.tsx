@@ -44,10 +44,8 @@ export function TaskCard({ task, isSelected = false, onSelect, onClick }: TaskCa
       clickable
       onClick={handleClick}
       onKeyDown={handleKeyDown}
-      role="button"
-      tabIndex={0}
       aria-label={`Task: ${task.title}, ${task.status}, ${task.priority} priority`}
-      aria-selected={isSelected}
+      aria-pressed={isSelected}
       style={{
         width: "100%",
         cursor: "pointer",

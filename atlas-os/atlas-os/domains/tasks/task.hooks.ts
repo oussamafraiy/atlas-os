@@ -7,7 +7,7 @@
 import { useMemo, useCallback } from "react";
 import { useTaskStore } from "./task.store";
 import { filterTasks, sortTasks, toTaskSummary, countByStatus, groupByStatus } from "./task.selectors";
-import type { Task, TaskSummary, TaskFilters, TaskSortConfig } from "./task.types";
+import type { Task, TaskSummary, TaskFilters } from "./task.types";
 
 export function useTasksList(): {
   tasks: Task[];
@@ -84,11 +84,14 @@ export function useTaskStats(): {
   completedCount: number;
   totalCount: number;
 } {
-  const tasks = useTaskStore((s) => Object.values(s.tasks).filter((t) => t.deletedAt === null));
-  return useMemo(() => ({
-    byStatus: countByStatus(tasks),
-    grouped: groupByStatus(tasks),
-    completedCount: tasks.filter((t) => t.status === "done").length,
-    totalCount: tasks.length,
-  }), [tasks]);
+  const raw = useTaskStore((s) => s.tasks);
+  return useMemo(() => {
+    const tasks = Object.values(raw).filter((t) => t.deletedAt === null);
+    return {
+      byStatus: countByStatus(tasks),
+      grouped: groupByStatus(tasks),
+      completedCount: tasks.filter((t) => t.status === "done").length,
+      totalCount: tasks.length,
+    };
+  }, [raw]);
 }

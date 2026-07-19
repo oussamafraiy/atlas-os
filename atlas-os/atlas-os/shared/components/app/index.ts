@@ -7,5 +7,6 @@
 
 export { AppShell } from "./AppShell";
 export { Sidebar } from "./Sidebar";
+export { ErrorBoundary } from "./ErrorBoundary";
 export { navigationGroups } from "./navigation";
 export type { NavItem, NavGroup } from "./navigation";

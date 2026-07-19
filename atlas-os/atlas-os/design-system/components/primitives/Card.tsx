@@ -275,3 +275,6 @@ export const CardCompound = Object.assign(Card, {
   Title: CardTitle,
   Description: CardDescription,
 });
+
+export { LinkedCard } from "./LinkedCard";
+export type { LinkedCardProps } from "./LinkedCard";

@@ -27,9 +27,7 @@ import { Grid } from "@/design-system/components/layout/Grid";
 import { Divider } from "@/design-system/components/layout/Divider";
 import { semanticColors } from "@/design-system/tokens/colors";
 import { textStyles } from "@/design-system/tokens/typography";
-import { semanticSpacing } from "@/design-system/tokens/spacing";
 import type { Goal } from "../goal.types";
-import { ZodError } from "zod";
 
 /* -------------------------------------------------------------------------- */
 /*  Types                                                                     */
@@ -86,7 +84,7 @@ export function CreateGoalForm({ onSuccess, onCancel }: CreateGoalFormProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrors({});
     setIsSubmitting(true);
@@ -125,9 +123,9 @@ export function CreateGoalForm({ onSuccess, onCancel }: CreateGoalFormProps) {
     }
 
     try {
-      const goal = createGoal(result.data);
+      const goal = await createGoal(result.data);
       setIsSubmitting(false);
-      onSuccess?.(goal);
+      if (goal) onSuccess?.(goal);
     } catch (err) {
       setErrors({ _form: err instanceof Error ? err.message : "Failed to create goal" });
       setIsSubmitting(false);

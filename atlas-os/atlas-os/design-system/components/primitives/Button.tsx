@@ -25,7 +25,6 @@ import { semanticColors } from "../../tokens/colors";
 import { semanticSpacing } from "../../tokens/spacing";
 import { textStyles } from "../../tokens/typography";
 import { semanticRadius } from "../../tokens/radius";
-import { semanticShadows } from "../../tokens/shadows";
 import { animationPresets } from "../../tokens/animation";
 
 /* -------------------------------------------------------------------------- */

@@ -16,7 +16,7 @@
  */
 
 import { create } from "zustand";
-import type { Goal, KeyResult, Milestone, GoalNote, GoalFilters, GoalSortConfig, GoalSummary } from "./goal.types";
+import type { Goal, KeyResult, Milestone, GoalNote, GoalFilters, GoalSortConfig } from "./goal.types";
 
 /* -------------------------------------------------------------------------- */
 /*  State Interface                                                           */

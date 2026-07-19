@@ -7,7 +7,7 @@
 
 "use client";
 
-import { useState, useMemo, useEffect, useCallback, useRef } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { Button } from "@/design-system/components/primitives/Button";
 import { Input } from "@/design-system/components/primitives/Input";
 import { CardCompound as Card } from "@/design-system/components/primitives/Card";
@@ -16,7 +16,6 @@ import { GridCompound as Grid } from "@/design-system/components/layout/Grid";
 import { Divider } from "@/design-system/components/layout/Divider";
 import { semanticColors } from "@/design-system/tokens/colors";
 import { textStyles } from "@/design-system/tokens/typography";
-import { semanticRadius } from "@/design-system/tokens/radius";
 import { useTaskStore } from "@/domains/tasks/task.store";
 import { createTask, updateTask, deleteTask, bulkDeleteTasks, bulkUpdateStatus, bulkUpdatePriority } from "@/domains/tasks/task.actions";
 import { useTasksList, useTaskSelection, useTaskStats } from "@/domains/tasks/task.hooks";
@@ -25,44 +24,58 @@ import { TaskDetailDrawer } from "@/domains/tasks/ui/TaskDetailDrawer";
 import { TaskFilters } from "@/domains/tasks/ui/TaskFilters";
 import { BulkActions } from "@/domains/tasks/ui/BulkActions";
 import type { Task, TaskStatus, TaskPriority } from "@/domains/tasks/task.types";
+import { useStoreInit } from "@/lib/services/use-store-init";
+import { useRealtimeTasks } from "@/lib/services/use-realtime-tasks";
+import { taskService } from "@/lib/services/tasks.service";
+import type { TaskRow } from "@/lib/services/repositories/tasks.repository";
+import { useProjectStore } from "@/domains/projects/project.store";
 
-/* -------------------------------------------------------------------------- */
-/*  Mock Data                                                                 */
-/* -------------------------------------------------------------------------- */
-
-const MOCK_TASKS: Task[] = [
-  { id: "1", userId: "u1", projectId: "p1", title: "Design goal creation flow", description: "Wireframe and prototype the new goal creation experience", status: "doing", priority: "high", dueDate: new Date().toISOString(), completedAt: null, tags: ["design", "product"], sortOrder: 0, createdAt: new Date(Date.now() - 172800000).toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, deletedBy: null, version: 1 },
-  { id: "2", userId: "u1", projectId: "p1", title: "Implement project schema validation", description: "Add Zod validation for project creation and update endpoints", status: "todo", priority: "high", dueDate: new Date(Date.now() + 86400000).toISOString(), completedAt: null, tags: ["backend", "api"], sortOrder: 0, createdAt: new Date(Date.now() - 86400000).toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, deletedBy: null, version: 1 },
-  { id: "3", userId: "u1", projectId: "p1", title: "Write unit tests for goal store", description: "Cover all Zustand store actions with Vitest", status: "todo", priority: "medium", dueDate: new Date(Date.now() + 259200000).toISOString(), completedAt: null, tags: ["testing"], sortOrder: 0, createdAt: new Date(Date.now() - 259200000).toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, deletedBy: null, version: 1 },
-  { id: "4", userId: "u1", projectId: "p1", title: "Review PR #142 (goal schema)", description: "Code review for the goal domain schema implementation", status: "done", priority: "medium", dueDate: new Date(Date.now() - 86400000).toISOString(), completedAt: new Date().toISOString(), tags: ["review"], sortOrder: 0, createdAt: new Date(Date.now() - 432000000).toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, deletedBy: null, version: 1 },
-  { id: "5", userId: "u1", projectId: "p2", title: "Update API documentation", description: "Document all project and goal endpoints for the developer portal", status: "todo", priority: "low", dueDate: new Date(Date.now() + 604800000).toISOString(), completedAt: null, tags: ["docs"], sortOrder: 0, createdAt: new Date(Date.now() - 604800000).toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, deletedBy: null, version: 1 },
-  { id: "6", userId: "u1", projectId: "p1", title: "Fix input validation edge case", description: "Handle empty string edge case in the task input component", status: "doing", priority: "medium", dueDate: new Date().toISOString(), completedAt: null, tags: ["bug", "frontend"], sortOrder: 0, createdAt: new Date(Date.now() - 172800000).toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, deletedBy: null, version: 1 },
-  { id: "7", userId: "u1", projectId: "p3", title: "Design system color audit", description: "Audit all semantic color tokens for accessibility compliance", status: "todo", priority: "low", dueDate: new Date(Date.now() + 1209600000).toISOString(), completedAt: null, tags: ["design", "a11y"], sortOrder: 0, createdAt: new Date(Date.now() - 604800000).toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, deletedBy: null, version: 1 },
-  { id: "8", userId: "u1", projectId: "p4", title: "Set up CI/CD pipeline", description: "Configure GitHub Actions for automated testing and deployment", status: "done", priority: "high", dueDate: new Date(Date.now() - 1209600000).toISOString(), completedAt: new Date().toISOString(), tags: ["devops"], sortOrder: 0, createdAt: new Date(Date.now() - 1209600000).toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, deletedBy: null, version: 1 },
-  { id: "9", userId: "u1", projectId: "p5", title: "User research synthesis", description: "Compile findings from Q3 user interviews into actionable insights", status: "todo", priority: "medium", dueDate: new Date(Date.now() + 345600000).toISOString(), completedAt: null, tags: ["research"], sortOrder: 0, createdAt: new Date(Date.now() - 345600000).toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, deletedBy: null, version: 1 },
-  { id: "10", userId: "u1", projectId: "p1", title: "Optimize bundle size", description: "Analyze and reduce the production JS bundle", status: "doing", priority: "low", dueDate: new Date(Date.now() + 1209600000).toISOString(), completedAt: null, tags: ["performance"], sortOrder: 0, createdAt: new Date(Date.now() - 604800000).toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, deletedBy: null, version: 1 },
-  { id: "11", userId: "u1", projectId: "p6", title: "Prepare investor demo", description: "Create a polished demo flow for the upcoming investor meeting", status: "todo", priority: "high", dueDate: new Date(Date.now() + 345600000).toISOString(), completedAt: null, tags: ["presentation"], sortOrder: 0, createdAt: new Date(Date.now() - 86400000).toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, deletedBy: null, version: 1 },
-  { id: "12", userId: "u1", projectId: "p3", title: "Refactor Card component", description: "Extract compound sub-components into separate files", status: "done", priority: "medium", dueDate: new Date(Date.now() - 86400000).toISOString(), completedAt: new Date().toISOString(), tags: ["refactor"], sortOrder: 0, createdAt: new Date(Date.now() - 259200000).toISOString(), updatedAt: new Date().toISOString(), deletedAt: null, deletedBy: null, version: 1 },
-];
-
-const PROJECTS = ["All", "Atlas OS MVP", "Documentation", "Design System", "Infrastructure", "Research", "Internal"];
-const PROJECT_MAP: Record<string, string> = { p1: "Atlas OS MVP", p2: "Documentation", p3: "Design System", p4: "Infrastructure", p5: "Research", p6: "Internal" };
 const STATUSES: TaskStatus[] = ["todo", "doing", "done"];
 
 /* -------------------------------------------------------------------------- */
 /*  Tasks Page                                                                */
 /* -------------------------------------------------------------------------- */
 
+function toTask(r: TaskRow): Task {
+  return {
+    id: r.id,
+    userId: r.user_id,
+    projectId: r.project_id,
+    title: r.title,
+    description: r.description,
+    status: r.status as TaskStatus,
+    priority: r.priority as TaskPriority,
+    dueDate: r.due_date,
+    completedAt: r.completed_at,
+    tags: r.tags,
+    sortOrder: r.sort_order,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+    deletedAt: r.deleted_at,
+    deletedBy: r.deleted_by,
+    version: r.version,
+  };
+}
+
 export default function TasksPage() {
-  // Initialize store with mock data (runs once on mount)
-  const initialized = useRef(false);
   const setTasks = useTaskStore((s) => s.setTasks);
-  useEffect(() => {
-    if (!initialized.current) {
-      initialized.current = true;
-      setTasks(MOCK_TASKS);
-    }
-  }, [setTasks]);
+  const setLoading = useTaskStore((s) => s.setLoading);
+  const setError = useTaskStore((s) => s.setError);
+  const params = useMemo(() => ({ pagination: { page: 1, pageSize: 100 } }), []);
+
+  const { isLoading } = useStoreInit({
+    fetchFn: useCallback(() => taskService.getAll(params), [params]),
+    onSuccess: useCallback((data: TaskRow[]) => setTasks(data.map(toTask)), [setTasks]),
+    setLoading,
+    setError,
+  });
+
+  useRealtimeTasks(true);
+
+  const allProjectsRaw = useProjectStore((s) => s.projects);
+  const allProjects = useMemo(() => Object.values(allProjectsRaw), [allProjectsRaw]);
+  const PROJECT_MAP = useMemo(() => Object.fromEntries(allProjects.map((p) => [p.id, p.title])), [allProjects]);
+  const PROJECTS = useMemo(() => ["All", ...allProjects.map((p) => p.title)], [allProjects]);
 
   // State
   const [searchQuery, setSearchQuery] = useState("");
@@ -75,7 +88,7 @@ export default function TasksPage() {
   const [newDescription, setNewDescription] = useState("");
 
   // Hooks
-  const { tasks, totalCount, isLoading } = useTasksList();
+  const { tasks, totalCount, error } = useTasksList();
   const { selectedIds, toggle: toggleSelection, clear: clearSelection, count: selectedCount } = useTaskSelection();
   const { byStatus } = useTaskStats();
 
@@ -91,7 +104,7 @@ export default function TasksPage() {
       }
       return true;
     });
-  }, [tasks, statusFilter, priorityFilter, projectFilter, searchQuery]);
+  }, [tasks, statusFilter, priorityFilter, projectFilter, searchQuery, PROJECT_MAP]);
 
   const groupedTasks = useMemo(() => ({
     todo: filteredTasks.filter((t) => t.status === "todo"),
@@ -160,6 +173,22 @@ export default function TasksPage() {
     bulkDeleteTasks(selectedIds);
     clearSelection();
   };
+
+  if (isLoading) {
+    return (
+      <div style={{ padding: "32px", maxWidth: "1280px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+        <p style={{ color: semanticColors.text.secondary }}>Loading...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div style={{ padding: "32px", maxWidth: "1280px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+        <p style={{ color: semanticColors.feedback.error }}>Error: {error}</p>
+      </div>
+    );
+  }
 
   return (
     <div style={{ padding: "32px", maxWidth: "1280px", margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
