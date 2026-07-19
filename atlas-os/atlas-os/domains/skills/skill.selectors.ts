@@ -30,7 +30,7 @@ export function filterSkills(skills: Skill[], filters: SkillFilters): Skill[] {
     }
     if (filters.search) {
       const q = filters.search.toLowerCase();
-      if (!skill.name.toLowerCase().includes(q) && !(skill.description?.toLowerCase().includes(q) ?? false)) {
+      if (!skill.name.toLowerCase().includes(q) && !(skill.description?.toLowerCase()?.includes(q) ?? false)) {
         return false;
       }
     }

@@ -181,6 +181,23 @@ describe("filterGoals", () => {
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe("g1");
   });
+
+  it("matches search by title when description is undefined", () => {
+    const result = filterGoals(
+      [createMockGoal({ id: "g9", title: "Titled", description: undefined })],
+      { search: "Titled" }
+    );
+    expect(result).toHaveLength(1);
+  });
+
+  it("excludes isOverdue goals with a future targetDate", () => {
+    const futureDate = "2099-12-31T00:00:00.000Z";
+    const result = filterGoals(
+      [createMockGoal({ id: "g10", status: GoalStatus.Active, targetDate: futureDate })],
+      { isOverdue: true }
+    );
+    expect(result).toHaveLength(0);
+  });
 });
 
 describe("sortGoals", () => {
@@ -252,6 +269,11 @@ describe("sortGoals", () => {
     const original = [...goals];
     sortGoals(goals, { field: "title", direction: "asc" });
     expect(goals).toEqual(original);
+  });
+
+  it("returns 0 for an unknown sort field (default case)", () => {
+    const sorted = sortGoals(goals, { field: "unknownField" as never, direction: "asc" });
+    expect(sorted).toHaveLength(3);
   });
 });
 
@@ -410,5 +432,63 @@ describe("countByStatus", () => {
     for (const status of Object.values(GoalStatus)) {
       expect(counts[status]).toBe(0);
     }
+  });
+});
+
+describe("goal selectors edge branches", () => {
+  it("isOverdue filter excludes goals without a targetDate", () => {
+    const goals = [
+      createMockGoal({ id: "g1", targetDate: null, status: GoalStatus.Active }),
+      createMockGoal({ id: "g2", targetDate: "2020-01-01T00:00:00.000Z", status: GoalStatus.Active }),
+    ];
+    const result = filterGoals(goals, { isOverdue: true });
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe("g2");
+  });
+
+  it("isOverdue filter excludes completed goals with past targetDate", () => {
+    const goals = [createMockGoal({ id: "g1", targetDate: "2020-01-01T00:00:00.000Z", status: GoalStatus.Completed })];
+    expect(filterGoals(goals, { isOverdue: true })).toHaveLength(0);
+  });
+
+  it("search returns false on undefined description when title does not match", () => {
+    const goals = [createMockGoal({ id: "g1", title: "Alpha", description: undefined })];
+    expect(filterGoals(goals, { search: "zzz" })).toHaveLength(0);
+  });
+
+  it("sortGoals by targetDate returns 0 when both lack targetDate", () => {
+    const sorted = sortGoals(
+      [createMockGoal({ id: "a", targetDate: null }), createMockGoal({ id: "b", targetDate: null })],
+      { field: "targetDate", direction: "asc" }
+    );
+    expect(sorted).toHaveLength(2);
+  });
+
+  it("sortGoals by targetDate pushes missing targetDate last", () => {
+    const sorted = sortGoals(
+      [createMockGoal({ id: "a", targetDate: null }), createMockGoal({ id: "b", targetDate: "2026-01-01T00:00:00.000Z" })],
+      { field: "targetDate", direction: "asc" }
+    );
+    expect(sorted[0].id).toBe("b");
+  });
+
+  it("sortGoals uses fallback order for unknown priority", () => {
+    const sorted = sortGoals(
+      [
+        createMockGoal({ id: "a", priority: "weird" as GoalPriority }),
+        createMockGoal({ id: "b", priority: GoalPriority.High }),
+      ],
+      { field: "priority", direction: "asc" }
+    );
+    expect(sorted[0].id).toBe("b");
+  });
+
+  it("sortGoals default case returns 0 for unknown field", () => {
+    const sorted = sortGoals(
+      [createMockGoal({ id: "a" }), createMockGoal({ id: "b" })],
+      // @ts-expect-error testing default branch
+      { field: "unknown", direction: "asc" }
+    );
+    expect(sorted).toHaveLength(2);
   });
 });

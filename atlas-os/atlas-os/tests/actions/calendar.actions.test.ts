@@ -157,4 +157,43 @@ describe("calendar actions", () => {
       expect(useCalendarStore.getState().events["event-1"]).toBeUndefined();
     });
   });
+
+  describe("mapCalendarEvent camelCase fallback", () => {
+    it("maps a camelCase row using the nullish fallback", async () => {
+      const { createCalendarEvent } = await import("@/domains/calendar/calendar.actions");
+      mockServiceMutation.mockImplementation(async (fn: any, opts: any) => {
+        const res = await fn();
+        opts.onSuccess(res.data);
+        return res;
+      });
+      const camelRow = {
+        id: "event-2",
+        userId: "user-1",
+        title: "Camel Event",
+        description: null,
+        startTime: "2024-01-01T09:00:00.000Z",
+        endTime: "2024-01-01T10:00:00.000Z",
+        allDay: false,
+        color: null,
+        category: null,
+        tags: [],
+        location: null,
+        url: null,
+        createdAt: "2024-01-01T00:00:00.000Z",
+        updatedAt: "2024-01-01T00:00:00.000Z",
+        deletedAt: null,
+        deletedBy: null,
+      };
+      mockCalendarService.create.mockResolvedValue({ success: true, data: camelRow, error: null });
+
+      const result = await createCalendarEvent({
+        title: "Camel Event",
+        startTime: "2024-01-01T09:00:00.000Z",
+        endTime: "2024-01-01T10:00:00.000Z",
+      });
+
+      expect(result?.startTime).toBe("2024-01-01T09:00:00.000Z");
+      expect(result?.userId).toBe("user-1");
+    });
+  });
 });

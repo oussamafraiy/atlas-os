@@ -416,3 +416,40 @@ describe("getSkillStats", () => {
     expect(stats.mastered).toBe(0);
   });
 });
+
+describe("learn selectors edge branches", () => {
+  it("sortKnowledgeItems default case returns 0 for unknown field", () => {
+    const items = [createMockKnowledgeItem({ id: "i1" }), createMockKnowledgeItem({ id: "i2" })];
+    const sorted = sortKnowledgeItems(
+      items,
+      // @ts-expect-error testing default branch
+      { field: "unknown", direction: "asc" }
+    );
+    expect(sorted).toHaveLength(2);
+  });
+
+  it("sortKnowledgeItems uses fallback order for unknown priority", () => {
+    const items = [
+      createMockKnowledgeItem({ id: "i1", priority: "weird" as KnowledgePriority }),
+      createMockKnowledgeItem({ id: "i2", priority: KnowledgePriority.High }),
+    ];
+    const sorted = sortKnowledgeItems(items, { field: "priority", direction: "asc" });
+    expect(sorted[0].id).toBe("i2");
+  });
+
+  it("sortSkills by priority uses fallback order (no skill priority)", () => {
+    const skills = [createMockSkill({ id: "s1" }), createMockSkill({ id: "s2" })];
+    const sorted = sortSkills(skills, { field: "priority", direction: "asc" });
+    expect(sorted).toHaveLength(2);
+  });
+
+  it("filterKnowledgeItems search on undefined description when title does not match", () => {
+    const items = [createMockKnowledgeItem({ id: "i1", title: "Alpha", description: undefined })];
+    expect(filterKnowledgeItems(items, { search: "zzz" })).toHaveLength(0);
+  });
+
+  it("filterSkills search on undefined description when name does not match", () => {
+    const skills = [createMockSkill({ id: "s1", name: "Alpha", description: undefined })];
+    expect(filterSkills(skills, { search: "zzz" })).toHaveLength(0);
+  });
+});

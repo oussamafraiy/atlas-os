@@ -190,6 +190,28 @@ describe("skill actions", () => {
 
       expect(mockServiceMutation).not.toHaveBeenCalled();
     });
+
+    it("keeps non-matching roadmap items unchanged", async () => {
+      const { toggleRoadmapItem } = await import("@/domains/skills/skill.actions");
+      useSkillStore.getState().updateSkill("skill-1", {
+        roadmap: [
+          { id: "item-1", skillId: "skill-1", title: "Item 1", description: null, completed: false, sortOrder: 0 },
+          { id: "item-2", skillId: "skill-1", title: "Item 2", description: null, completed: false, sortOrder: 1 },
+        ],
+      });
+      mockServiceMutation.mockImplementation(async (fn: any, opts: any) => {
+        const res = await fn();
+        opts.onSuccess();
+        return res;
+      });
+      mockRoadmapItemService.update.mockResolvedValue({ success: true, data: mockRoadmapItemRow, error: null });
+
+      await toggleRoadmapItem("skill-1", "item-1");
+
+      const skill = useSkillStore.getState().skills["skill-1"];
+      expect(skill.roadmap[0].completed).toBe(true);
+      expect(skill.roadmap[1].completed).toBe(false);
+    });
   });
 
   describe("removeRoadmapItem", () => {
@@ -277,6 +299,65 @@ describe("skill actions", () => {
       await archiveSkill("skill-1");
 
       expect(mockSkillService.archive).toHaveBeenCalledWith("skill-1", "current-user");
+    });
+
+    it("does not update store when mutation fails", async () => {
+      const { archiveSkill } = await import("@/domains/skills/skill.actions");
+      mockServiceMutation.mockResolvedValue({ success: false, data: null, error: "boom" });
+
+      await archiveSkill("skill-1");
+
+      expect(useSkillStore.getState().skills["skill-1"].deletedAt).toBeNull();
+    });
+  });
+
+  describe("removeRoadmapItem missing skill", () => {
+    it("does nothing when skill is not in the store", async () => {
+      const { removeRoadmapItem } = await import("@/domains/skills/skill.actions");
+      mockServiceMutation.mockImplementation(async (fn: any, opts: any) => {
+        const res = await fn();
+        opts.onSuccess();
+        return res;
+      });
+
+      await removeRoadmapItem("nonexistent", "item-1");
+
+      expect(useSkillStore.getState().skills["nonexistent"]).toBeUndefined();
+    });
+  });
+
+  describe("removeSkillNote missing skill", () => {
+    it("does nothing when skill is not in the store", async () => {
+      const { removeSkillNote } = await import("@/domains/skills/skill.actions");
+      mockServiceMutation.mockImplementation(async (fn: any, opts: any) => {
+        const res = await fn();
+        opts.onSuccess();
+        return res;
+      });
+
+      await removeSkillNote("nonexistent", "note-1");
+
+      expect(useSkillStore.getState().skills["nonexistent"]).toBeUndefined();
+    });
+  });
+
+  describe("failure paths", () => {
+    it("createSkill returns null data when mutation fails", async () => {
+      const { createSkill } = await import("@/domains/skills/skill.actions");
+      mockServiceMutation.mockResolvedValue({ success: false, data: null, error: "fail" });
+
+      const result = await createSkill({ name: "Test" });
+
+      expect(result).toBeNull();
+    });
+
+    it("updateSkill returns null data when mutation fails", async () => {
+      const { updateSkill } = await import("@/domains/skills/skill.actions");
+      mockServiceMutation.mockResolvedValue({ success: false, data: null, error: "fail" });
+
+      const result = await updateSkill({ id: "skill-1", name: "X" });
+
+      expect(result).toBeNull();
     });
   });
 });

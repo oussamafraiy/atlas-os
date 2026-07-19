@@ -306,4 +306,96 @@ describe("BaseRepository", () => {
       expect(chain.eq).toHaveBeenCalledWith("status", "active");
     });
   });
+
+  describe("getAll default params", () => {
+    it("uses default page and pageSize when not provided", async () => {
+      const chain = mockSupabase.from();
+      chain._resolvedData = [];
+      chain._resolvedCount = 0;
+
+      await repo.getAll();
+
+      expect(chain.range).toHaveBeenCalledWith(0, 49);
+    });
+
+    it("skips filters when none are provided", async () => {
+      const chain = mockSupabase.from();
+      chain._resolvedData = [];
+
+      await repo.getAll({ filters: [] });
+
+      expect(chain.eq).not.toHaveBeenCalled();
+    });
+
+    it("skips search when search or fields are missing", async () => {
+      const chain = mockSupabase.from();
+      chain._resolvedData = [];
+
+      await repo.getAll({ search: "x" });
+      await repo.getAll({ searchFields: ["title"] });
+
+      expect(chain.or).not.toHaveBeenCalled();
+    });
+
+    it("skips sort when none is provided", async () => {
+      const chain = mockSupabase.from();
+      chain._resolvedData = [];
+
+      await repo.getAll({ sort: [] });
+
+      expect(chain.order).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("applyFilters operators", () => {
+    const operators: Array<[string, string]> = [
+      ["neq", "neq"],
+      ["gt", "gt"],
+      ["gte", "gte"],
+      ["lt", "lt"],
+      ["lte", "lte"],
+      ["like", "like"],
+      ["ilike", "ilike"],
+      ["in", "in"],
+      ["is", "is"],
+    ];
+
+    it.each(operators)("applies the %s operator", async (operator, method) => {
+      const chain = mockSupabase.from();
+      chain._resolvedData = [];
+      chain._resolvedCount = 0;
+
+      await repo.getAll({
+        filters: [{ field: "f", operator: operator as never, value: "v" }],
+      });
+
+      expect((chain as Record<string, ReturnType<typeof vi.fn>>)[method]).toHaveBeenCalledWith("f", "v");
+    });
+  });
+
+  describe("count error branch", () => {
+    it("returns error on count failure", async () => {
+      const chain = mockSupabase.from();
+      const pgError = { message: "count failed", code: "PGRST116", details: "", hint: "" } as PostgrestError;
+      chain._resolvedError = pgError;
+
+      const result = await repo.count();
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("Record not found");
+    });
+  });
+
+  describe("exists error branch", () => {
+    it("returns error on failure", async () => {
+      const chain = mockSupabase.from();
+      const pgError = { message: "exists failed", code: "23502", details: "", hint: "" } as PostgrestError;
+      chain.maybeSingle.mockResolvedValue({ data: null, error: pgError });
+
+      const result = await repo.exists("1");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toBe("A required field is missing");
+    });
+  });
 });

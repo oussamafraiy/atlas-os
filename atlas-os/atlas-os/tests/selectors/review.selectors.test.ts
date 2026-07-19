@@ -224,3 +224,15 @@ describe("getReviewStats", () => {
     expect(stats.pending).toBe(0);
   });
 });
+
+describe("review selectors edge branches", () => {
+  it("sortReviews default case returns 0 for unknown field", () => {
+    const reviews = [createMockReview({ id: "r1" }), createMockReview({ id: "r2" })];
+    const sorted = sortReviews(
+      reviews,
+      // @ts-expect-error testing default branch
+      { field: "unknown", direction: "asc" }
+    );
+    expect(sorted).toHaveLength(2);
+  });
+});

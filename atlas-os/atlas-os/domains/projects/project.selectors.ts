@@ -52,7 +52,7 @@ export function filterProjects(projects: Project[], filters: ProjectFilters): Pr
       const query = filters.search.toLowerCase();
       if (
         !project.title.toLowerCase().includes(query) &&
-        !(project.description?.toLowerCase().includes(query) ?? false)
+        !(project.description?.toLowerCase()?.includes(query) ?? false)
       ) {
         return false;
       }

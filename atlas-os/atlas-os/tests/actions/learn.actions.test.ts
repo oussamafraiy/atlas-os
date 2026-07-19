@@ -11,8 +11,6 @@ import {
 import {
   KnowledgeStatus,
   ProficiencyLevel,
-  type KnowledgeItem,
-  type Skill,
 } from "@/domains/learn/learn.types";
 
 function resetStore() {
@@ -50,7 +48,7 @@ const baseSkillInput = {
   category: "backend" as const,
   targetProficiency: ProficiencyLevel.Intermediate,
   tags: ["lang"],
-  color: "#fff",
+  color: "#ffffff",
   notes: "n",
 };
 
@@ -99,6 +97,18 @@ describe("learn.actions — knowledge items", () => {
 
   it("archiveKnowledgeItem is a no-op for a missing item", () => {
     expect(() => archiveKnowledgeItem("nope")).not.toThrow();
+  });
+
+  it("updateKnowledgeItem sets Unread for zero progress", () => {
+    const item = createKnowledgeItem(baseItemInput);
+    const updated = updateKnowledgeItem({ id: item.id, progress: 0 });
+    expect(updated?.status).toBe(KnowledgeStatus.Unread);
+  });
+
+  it("updateKnowledgeItem falls back to null minutes when none provided", () => {
+    const item = createKnowledgeItem({ ...baseItemInput, estimatedMinutes: undefined });
+    const updated = updateKnowledgeItem({ id: item.id, progress: 100 });
+    expect(updated?.actualMinutes).toBeNull();
   });
 });
 

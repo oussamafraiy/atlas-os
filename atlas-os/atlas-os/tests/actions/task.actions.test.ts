@@ -186,6 +186,24 @@ describe("task actions", () => {
 
       expect(mockServiceMutation).not.toHaveBeenCalled();
     });
+
+    it("sets completed_at to null for non-done status", async () => {
+      const { bulkUpdateStatus } = await import("@/domains/tasks/task.actions");
+      useTaskStore.getState().addTask({ ...mockTask, id: "task-2" });
+      mockServiceMutation.mockImplementation(async (fn: any, opts: any) => {
+        const res = await fn();
+        opts.onSuccess();
+        return res;
+      });
+      mockTaskService.update.mockResolvedValue({ success: true, data: mockTaskRow, error: null });
+
+      await bulkUpdateStatus(["task-1", "task-2"], "doing");
+
+      expect(mockTaskService.update).toHaveBeenCalledWith(
+        "task-1",
+        expect.objectContaining({ completed_at: null, status: "doing" })
+      );
+    });
   });
 
   describe("bulkUpdatePriority", () => {

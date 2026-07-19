@@ -273,3 +273,50 @@ describe("groupByStatus", () => {
     expect(grouped.done).toEqual([]);
   });
 });
+
+describe("task selectors edge branches", () => {
+  it("sortTasks default case returns 0 for unknown field", () => {
+    const tasks = [createMockTask({ id: "t1" }), createMockTask({ id: "t2" })];
+    const sorted = sortTasks(
+      tasks,
+      // @ts-expect-error testing default branch
+      { field: "unknown", direction: "asc" }
+    );
+    expect(sorted).toHaveLength(2);
+  });
+
+  it("sortTasks by dueDate handles both null", () => {
+    const sorted = sortTasks(
+      [createMockTask({ id: "t1", dueDate: null }), createMockTask({ id: "t2", dueDate: null })],
+      { field: "dueDate", direction: "asc" }
+    );
+    expect(sorted).toHaveLength(2);
+  });
+
+  it("sortTasks by dueDate pushes missing dueDate last", () => {
+    const sorted = sortTasks(
+      [createMockTask({ id: "t1", dueDate: null }), createMockTask({ id: "t2", dueDate: "2026-01-01T00:00:00.000Z" })],
+      { field: "dueDate", direction: "asc" }
+    );
+    expect(sorted[0].id).toBe("t2");
+  });
+
+  it("sortTasks by priority uses fallback for unknown priority", () => {
+    const sorted = sortTasks(
+      [createMockTask({ id: "t1", priority: "weird" as never }), createMockTask({ id: "t2", priority: "high" })],
+      { field: "priority", direction: "asc" }
+    );
+    expect(sorted[0].id).toBe("t2");
+  });
+
+  it("countByStatus counts unknown statuses via fallback", () => {
+    const tasks = [createMockTask({ id: "t1", status: "archived" as never })];
+    const counts = countByStatus(tasks);
+    expect(counts.archived as unknown as number).toBe(1);
+  });
+
+  it("toTaskSummary falls back to null projectName", () => {
+    const summary = toTaskSummary(createMockTask({ id: "t1", projectId: null }));
+    expect(summary.projectName).toBeNull();
+  });
+});

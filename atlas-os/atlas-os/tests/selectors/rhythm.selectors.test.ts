@@ -497,3 +497,15 @@ describe("getReviewStats", () => {
     expect(getReviewStats([])).toEqual({ total: 0, completed: 0, pending: 0 });
   });
 });
+
+describe("rhythm selectors edge branches", () => {
+  it("filterHabits search returns false on undefined description when name misses", () => {
+    const habits = [createMockHabit({ id: "h1", name: "Alpha", description: undefined })];
+    expect(filterHabits(habits, { search: "zzz" })).toHaveLength(0);
+  });
+
+  it("filterReviews search returns false on undefined content when title misses", () => {
+    const reviews = [createMockReview({ id: "r1", type: ReviewType.Weekly, title: "Alpha", content: undefined })];
+    expect(filterReviews(reviews, { search: "zzz" })).toHaveLength(0);
+  });
+});

@@ -60,7 +60,7 @@ export function filterGoals(goals: Goal[], filters: GoalFilters): Goal[] {
       const query = filters.search.toLowerCase();
       if (
         !goal.title.toLowerCase().includes(query) &&
-        !(goal.description?.toLowerCase().includes(query) ?? false)
+        !(goal.description?.toLowerCase()?.includes(query) ?? false)
       ) {
         return false;
       }

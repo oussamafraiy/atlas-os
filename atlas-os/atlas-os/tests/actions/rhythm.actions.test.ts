@@ -316,6 +316,196 @@ describe("rhythm actions", () => {
       expect(result).toBeNull();
       expect(mockServiceMutation).not.toHaveBeenCalled();
     });
+
+    it("unchecks a completed log and decrements counters", async () => {
+      const { toggleHabitLog } = await import("@/domains/rhythm/rhythm.actions");
+      useRhythmStore.getState().addHabit({
+        id: "habit-1",
+        userId: "user-1",
+        name: "Test Habit",
+        description: null,
+        frequency: HabitFrequency.Daily,
+        category: null,
+        tags: [],
+        color: null,
+        targetCount: 1,
+        currentStreak: 3,
+        longestStreak: 5,
+        totalCompletions: 4,
+        sortOrder: 0,
+        isArchived: false,
+        logs: [{ id: "log-1", habitId: "habit-1", userId: "user-1", date: "2024-01-01", completed: true, note: null, createdAt: "2024-01-01T00:00:00.000Z" }],
+        createdAt: "2024-01-01T00:00:00.000Z",
+        updatedAt: "2024-01-01T00:00:00.000Z",
+        deletedAt: null,
+        deletedBy: null,
+        version: 1,
+      });
+      mockServiceMutation.mockImplementation(async (fn: any, opts: any) => {
+        const res = await fn();
+        opts.onSuccess(res.data);
+        return res;
+      });
+      mockHabitLogService.delete.mockResolvedValue({ success: true, data: undefined, error: null });
+
+      const result = await toggleHabitLog("habit-1", "2024-01-01");
+
+      expect(mockHabitLogService.delete).toHaveBeenCalledWith("log-1");
+      expect(result?.totalCompletions).toBe(3);
+      expect(result?.currentStreak).toBe(2);
+    });
+
+    it("unchecks a completed log and leaves other logs untouched", async () => {
+      const { toggleHabitLog } = await import("@/domains/rhythm/rhythm.actions");
+      useRhythmStore.getState().addHabit({
+        id: "habit-1",
+        userId: "user-1",
+        name: "Test Habit",
+        description: null,
+        frequency: HabitFrequency.Daily,
+        category: null,
+        tags: [],
+        color: null,
+        targetCount: 1,
+        currentStreak: 3,
+        longestStreak: 5,
+        totalCompletions: 4,
+        sortOrder: 0,
+        isArchived: false,
+        logs: [
+          { id: "log-1", habitId: "habit-1", userId: "user-1", date: "2024-01-01", completed: true, note: null, createdAt: "2024-01-01T00:00:00.000Z" },
+          { id: "log-2", habitId: "habit-1", userId: "user-1", date: "2024-01-02", completed: true, note: null, createdAt: "2024-01-02T00:00:00.000Z" },
+        ],
+        createdAt: "2024-01-01T00:00:00.000Z",
+        updatedAt: "2024-01-01T00:00:00.000Z",
+        deletedAt: null,
+        deletedBy: null,
+        version: 1,
+      });
+      mockServiceMutation.mockImplementation(async (fn: any, opts: any) => {
+        const res = await fn();
+        opts.onSuccess(res.data);
+        return res;
+      });
+      mockHabitLogService.delete.mockResolvedValue({ success: true, data: undefined, error: null });
+
+      const result = await toggleHabitLog("habit-1", "2024-01-01");
+
+      expect(result?.logs).toHaveLength(2);
+      expect(result?.logs[1].id).toBe("log-2");
+    });
+
+    it("re-checks an existing uncompleted log in place", async () => {
+      const { toggleHabitLog } = await import("@/domains/rhythm/rhythm.actions");
+      useRhythmStore.getState().addHabit({
+        id: "habit-1",
+        userId: "user-1",
+        name: "Test Habit",
+        description: null,
+        frequency: HabitFrequency.Daily,
+        category: null,
+        tags: [],
+        color: null,
+        targetCount: 1,
+        currentStreak: 0,
+        longestStreak: 0,
+        totalCompletions: 0,
+        sortOrder: 0,
+        isArchived: false,
+        logs: [{ id: "log-1", habitId: "habit-1", userId: "user-1", date: "2024-01-01", completed: false, note: null, createdAt: "2024-01-01T00:00:00.000Z" }],
+        createdAt: "2024-01-01T00:00:00.000Z",
+        updatedAt: "2024-01-01T00:00:00.000Z",
+        deletedAt: null,
+        deletedBy: null,
+        version: 1,
+      });
+      mockServiceMutation.mockImplementation(async (fn: any, opts: any) => {
+        const res = await fn();
+        opts.onSuccess(res.data);
+        return res;
+      });
+      mockHabitLogService.create.mockResolvedValue({
+        success: true,
+        data: { id: "log-1", habit_id: "habit-1", date: "2024-01-01", completed: true, note: null, created_at: "2024-01-01T00:00:00.000Z", user_id: "current-user" },
+        error: null,
+      });
+
+      const result = await toggleHabitLog("habit-1", "2024-01-01");
+
+      expect(mockHabitLogService.create).toHaveBeenCalledTimes(1);
+      expect(result?.logs[0].completed).toBe(true);
+    });
+
+    it("returns the habit when toggled on success", async () => {
+      const { toggleHabitLog } = await import("@/domains/rhythm/rhythm.actions");
+      useRhythmStore.getState().addHabit({
+        id: "habit-1",
+        userId: "user-1",
+        name: "Test Habit",
+        description: null,
+        frequency: HabitFrequency.Daily,
+        category: null,
+        tags: [],
+        color: null,
+        targetCount: 1,
+        currentStreak: 0,
+        longestStreak: 0,
+        totalCompletions: 0,
+        sortOrder: 0,
+        isArchived: false,
+        logs: [],
+        createdAt: "2024-01-01T00:00:00.000Z",
+        updatedAt: "2024-01-01T00:00:00.000Z",
+        deletedAt: null,
+        deletedBy: null,
+        version: 1,
+      });
+      mockServiceMutation.mockImplementation(async (fn: any, opts: any) => {
+        const res = await fn();
+        opts.onSuccess(res.data);
+        return res;
+      });
+      mockHabitLogService.create.mockResolvedValue({
+        success: true,
+        data: { id: "log-1", habit_id: "habit-1", date: "2024-01-01", completed: true, note: null, created_at: "2024-01-01T00:00:00.000Z", user_id: "current-user" },
+        error: null,
+      });
+
+      const result = await toggleHabitLog("habit-1", "2024-01-01");
+
+      expect(result?.totalCompletions).toBe(1);
+    });
+
+    it("returns null when the create mutation fails", async () => {
+      const { toggleHabitLog } = await import("@/domains/rhythm/rhythm.actions");
+      useRhythmStore.getState().addHabit({
+        id: "habit-1",
+        userId: "user-1",
+        name: "Test Habit",
+        description: null,
+        frequency: HabitFrequency.Daily,
+        category: null,
+        tags: [],
+        color: null,
+        targetCount: 1,
+        currentStreak: 0,
+        longestStreak: 0,
+        totalCompletions: 0,
+        sortOrder: 0,
+        isArchived: false,
+        logs: [],
+        createdAt: "2024-01-01T00:00:00.000Z",
+        updatedAt: "2024-01-01T00:00:00.000Z",
+        deletedAt: null,
+        deletedBy: null,
+        version: 1,
+      });
+      mockServiceMutation.mockResolvedValue({ success: false, data: null, error: "fail" });
+
+      const result = await toggleHabitLog("habit-1", "2024-01-01");
+
+      expect(result).toBeNull();
+    });
   });
 
   describe("createJournalEntry", () => {
@@ -438,6 +628,116 @@ describe("rhythm actions", () => {
       await deleteReview("review-1");
 
       expect(mockReviewService.archive).toHaveBeenCalledWith("review-1", "current-user");
+    });
+  });
+
+  describe("onSuccess store updates", () => {
+    it("updateHabit updates store on success", async () => {
+      const { updateHabit } = await import("@/domains/rhythm/rhythm.actions");
+      useRhythmStore.getState().addHabit({
+        id: "habit-1", userId: "user-1", name: "Test Habit", description: null,
+        frequency: HabitFrequency.Daily, category: null, tags: [], color: null,
+        targetCount: 1, currentStreak: 0, longestStreak: 0, totalCompletions: 0,
+        sortOrder: 0, isArchived: false, logs: [],
+        createdAt: "2024-01-01T00:00:00.000Z", updatedAt: "2024-01-01T00:00:00.000Z",
+        deletedAt: null, deletedBy: null, version: 1,
+      });
+      mockServiceMutation.mockImplementation(async (_f: any, opts: any) => {
+        const res = { success: true, data: mockHabitRow, error: null };
+        opts.onSuccess(res.data);
+        return res;
+      });
+      mockHabitService.update.mockResolvedValue({ success: true, data: mockHabitRow, error: null });
+
+      await updateHabit({ id: "habit-1", name: "Updated" });
+
+      expect(useRhythmStore.getState().habits["habit-1"].name).toBe("Test Habit");
+    });
+
+    it("createJournalEntry adds to store on success", async () => {
+      const { createJournalEntry } = await import("@/domains/rhythm/rhythm.actions");
+      mockServiceMutation.mockImplementation(async (_f: any, opts: any) => {
+        const res = { success: true, data: mockJournalRow, error: null };
+        opts.onSuccess(res.data);
+        return res;
+      });
+      mockJournalService.create.mockResolvedValue({ success: true, data: mockJournalRow, error: null });
+
+      await createJournalEntry({ title: "Test Entry", content: "c", date: "2024-01-01" });
+
+      expect(useRhythmStore.getState().journalEntries["journal-1"]).toBeDefined();
+    });
+
+    it("updateJournalEntry updates store on success", async () => {
+      const { updateJournalEntry } = await import("@/domains/rhythm/rhythm.actions");
+      useRhythmStore.getState().addJournalEntry({
+        id: "journal-1", userId: "user-1", title: "Test Entry", content: "c", mood: null,
+        tags: [], date: "2024-01-01", createdAt: "2024-01-01T00:00:00.000Z",
+        updatedAt: "2024-01-01T00:00:00.000Z", deletedAt: null, deletedBy: null,
+      });
+      mockServiceMutation.mockImplementation(async (_f: any, opts: any) => {
+        const res = { success: true, data: mockJournalRow, error: null };
+        opts.onSuccess(res.data);
+        return res;
+      });
+      mockJournalService.update.mockResolvedValue({ success: true, data: mockJournalRow, error: null });
+
+      await updateJournalEntry({ id: "journal-1", title: "Updated" });
+
+      expect(useRhythmStore.getState().journalEntries["journal-1"].title).toBe("Test Entry");
+    });
+
+    it("createReview adds to store on success", async () => {
+      const { createReview } = await import("@/domains/rhythm/rhythm.actions");
+      mockServiceMutation.mockImplementation(async (_f: any, opts: any) => {
+        const res = { success: true, data: mockReviewRow, error: null };
+        opts.onSuccess(res.data);
+        return res;
+      });
+      mockReviewService.create.mockResolvedValue({ success: true, data: mockReviewRow, error: null });
+
+      await createReview({ type: "weekly", periodStart: "2024-01-01", periodEnd: "2024-01-07", title: "Test Review" });
+
+      expect(useRhythmStore.getState().reviews["review-1"]).toBeDefined();
+    });
+
+    it("updateReview updates store on success", async () => {
+      const { updateReview } = await import("@/domains/rhythm/rhythm.actions");
+      useRhythmStore.getState().addReview({
+        id: "review-1", userId: "user-1", type: "weekly", periodStart: "2024-01-01", periodEnd: "2024-01-07",
+        title: "Test Review", content: null, wins: [], challenges: [], learnings: [], nextActions: [],
+        mood: null, productivity: null, isCompleted: false, createdAt: "2024-01-01T00:00:00.000Z",
+        updatedAt: "2024-01-01T00:00:00.000Z", deletedAt: null, deletedBy: null,
+      });
+      mockServiceMutation.mockImplementation(async (_f: any, opts: any) => {
+        const res = { success: true, data: mockReviewRow, error: null };
+        opts.onSuccess(res.data);
+        return res;
+      });
+      mockReviewService.update.mockResolvedValue({ success: true, data: mockReviewRow, error: null });
+
+      await updateReview({ id: "review-1", title: "Updated" });
+
+      expect(useRhythmStore.getState().reviews["review-1"].title).toBe("Test Review");
+    });
+
+    it("deleteJournalEntry updates store on success", async () => {
+      const { deleteJournalEntry } = await import("@/domains/rhythm/rhythm.actions");
+      useRhythmStore.getState().addJournalEntry({
+        id: "journal-1", userId: "user-1", title: "Test Entry", content: "c", mood: null,
+        tags: [], date: "2024-01-01", createdAt: "2024-01-01T00:00:00.000Z",
+        updatedAt: "2024-01-01T00:00:00.000Z", deletedAt: null, deletedBy: null,
+      });
+      mockServiceMutation.mockImplementation(async (_f: any, opts: any) => {
+        const res = { success: true, data: mockJournalRow, error: null };
+        opts.onSuccess(res.data);
+        return res;
+      });
+      mockJournalService.archive.mockResolvedValue({ success: true, data: mockJournalRow, error: null });
+
+      await deleteJournalEntry("journal-1");
+
+      expect(useRhythmStore.getState().journalEntries["journal-1"].deletedAt).not.toBeNull();
     });
   });
 });

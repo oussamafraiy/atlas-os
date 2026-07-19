@@ -58,7 +58,7 @@ export function filterHabits(habits: Habit[], filters: HabitFilters): Habit[] {
     if (!filters.showArchived && h.isArchived) return false;
     if (filters.search) {
       const q = filters.search.toLowerCase();
-      if (!h.name.toLowerCase().includes(q) && !(h.description?.toLowerCase().includes(q) ?? false)) return false;
+      if (!h.name.toLowerCase().includes(q) && !(h.description?.toLowerCase()?.includes(q) ?? false)) return false;
     }
     return true;
   });
@@ -92,7 +92,7 @@ export function filterReviews(reviews: Review[], filters: ReviewFilters): Review
     }
     if (filters.search) {
       const q = filters.search.toLowerCase();
-      if (!r.title.toLowerCase().includes(q) && !(r.content?.toLowerCase().includes(q) ?? false)) return false;
+      if (!r.title.toLowerCase().includes(q) && !(r.content?.toLowerCase()?.includes(q) ?? false)) return false;
     }
     return true;
   });

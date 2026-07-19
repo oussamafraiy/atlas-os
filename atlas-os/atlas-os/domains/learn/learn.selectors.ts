@@ -55,7 +55,7 @@ export function filterKnowledgeItems(items: KnowledgeItem[], filters: KnowledgeF
       const q = filters.search.toLowerCase();
       if (
         !item.title.toLowerCase().includes(q) &&
-        !(item.description?.toLowerCase().includes(q) ?? false)
+        !(item.description?.toLowerCase()?.includes(q) ?? false)
       ) {
         return false;
       }
@@ -82,7 +82,7 @@ export function filterSkills(skills: Skill[], filters: SkillFilters): Skill[] {
       const q = filters.search.toLowerCase();
       if (
         !skill.name.toLowerCase().includes(q) &&
-        !(skill.description?.toLowerCase().includes(q) ?? false)
+        !(skill.description?.toLowerCase()?.includes(q) ?? false)
       ) {
         return false;
       }

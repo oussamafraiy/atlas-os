@@ -134,6 +134,23 @@ describe("filterProjects", () => {
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe("p1");
   });
+
+  it("matches search by title when description is undefined", () => {
+    const result = filterProjects(
+      [createMockProject({ id: "p9", title: "Titled", description: undefined })],
+      { search: "Titled" }
+    );
+    expect(result).toHaveLength(1);
+  });
+
+  it("excludes isOverdue projects with a future targetDate", () => {
+    const futureDate = "2099-12-31T00:00:00.000Z";
+    const result = filterProjects(
+      [createMockProject({ id: "p10", status: ProjectStatus.Active, targetDate: futureDate })],
+      { isOverdue: true }
+    );
+    expect(result).toHaveLength(0);
+  });
 });
 
 describe("sortProjects", () => {
@@ -200,6 +217,11 @@ describe("sortProjects", () => {
     sortProjects(projects, { field: "title", direction: "asc" });
     expect(projects).toEqual(original);
   });
+
+  it("returns 0 for an unknown sort field (default case)", () => {
+    const sorted = sortProjects(projects, { field: "unknownField" as never, direction: "asc" });
+    expect(sorted).toHaveLength(3);
+  });
 });
 
 describe("getOverdueProjects", () => {
@@ -256,5 +278,63 @@ describe("countByStatus", () => {
     for (const status of Object.values(ProjectStatus)) {
       expect(counts[status]).toBe(0);
     }
+  });
+});
+
+describe("project selectors edge branches", () => {
+  it("isOverdue filter excludes projects without a targetDate", () => {
+    const projects = [
+      createMockProject({ id: "p1", targetDate: null, status: ProjectStatus.Active }),
+      createMockProject({ id: "p2", targetDate: "2020-01-01T00:00:00.000Z", status: ProjectStatus.Active }),
+    ];
+    const result = filterProjects(projects, { isOverdue: true });
+    expect(result).toHaveLength(1);
+    expect(result[0].id).toBe("p2");
+  });
+
+  it("isOverdue filter excludes completed projects with past targetDate", () => {
+    const projects = [createMockProject({ id: "p1", targetDate: "2020-01-01T00:00:00.000Z", status: ProjectStatus.Completed })];
+    expect(filterProjects(projects, { isOverdue: true })).toHaveLength(0);
+  });
+
+  it("search returns false on undefined description when title does not match", () => {
+    const projects = [createMockProject({ id: "p1", title: "Alpha", description: undefined })];
+    expect(filterProjects(projects, { search: "zzz" })).toHaveLength(0);
+  });
+
+  it("sortProjects by targetDate returns 0 when both lack targetDate", () => {
+    const sorted = sortProjects(
+      [createMockProject({ id: "a", targetDate: null }), createMockProject({ id: "b", targetDate: null })],
+      { field: "targetDate", direction: "asc" }
+    );
+    expect(sorted).toHaveLength(2);
+  });
+
+  it("sortProjects by targetDate pushes missing targetDate last", () => {
+    const sorted = sortProjects(
+      [createMockProject({ id: "a", targetDate: null }), createMockProject({ id: "b", targetDate: "2026-01-01T00:00:00.000Z" })],
+      { field: "targetDate", direction: "asc" }
+    );
+    expect(sorted[0].id).toBe("b");
+  });
+
+  it("sortProjects uses fallback order for unknown priority", () => {
+    const sorted = sortProjects(
+      [
+        createMockProject({ id: "a", priority: "weird" as ProjectPriority }),
+        createMockProject({ id: "b", priority: ProjectPriority.High }),
+      ],
+      { field: "priority", direction: "asc" }
+    );
+    expect(sorted[0].id).toBe("b");
+  });
+
+  it("sortProjects default case returns 0 for unknown field", () => {
+    const sorted = sortProjects(
+      [createMockProject({ id: "a" }), createMockProject({ id: "b" })],
+      // @ts-expect-error testing default branch
+      { field: "unknown", direction: "asc" }
+    );
+    expect(sorted).toHaveLength(2);
   });
 });

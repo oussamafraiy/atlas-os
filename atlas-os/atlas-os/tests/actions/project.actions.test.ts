@@ -214,5 +214,14 @@ describe("project actions", () => {
       expect(result).toBeNull();
       expect(mockServiceMutation).not.toHaveBeenCalled();
     });
+
+    it("returns null on create failure", async () => {
+      const { duplicateProject } = await import("@/domains/projects/project.actions");
+      mockServiceMutation.mockResolvedValue({ success: false, data: null, error: "Failed" });
+
+      const result = await duplicateProject("project-1");
+
+      expect(result).toBeNull();
+    });
   });
 });
