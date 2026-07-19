@@ -12,6 +12,8 @@ const publicRoutes = [
   "/auth/actions",
   "/",
   "/showcase",
+  "/_not-found",
+  "/offline",
 ];
 
 const protectedRoutePrefixes = [
@@ -86,20 +88,10 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (user && isPublicRoute(pathname) && !publicRoutes.includes("/") && pathname !== "/") {
-    const isAuthPage = [
-      "/auth/login",
-      "/auth/signup",
-      "/auth/reset-password",
-      "/auth/update-password",
-      "/auth/verify",
-    ].includes(pathname);
-
-    if (isAuthPage) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/dashboard";
-      return NextResponse.redirect(url);
-    }
+  if (user && pathname.startsWith("/auth") && pathname !== "/auth/callback") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/dashboard";
+    return NextResponse.redirect(url);
   }
 
   return supabaseResponse;
