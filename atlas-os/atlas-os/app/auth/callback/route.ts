@@ -2,11 +2,32 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { secureCookieOptions } from "@/lib/supabase/cookie-options";
 
+const ALLOWED_REDIRECT_HOSTS = new Set([
+  process.env.NEXT_PUBLIC_SITE_URL,
+  process.env.NEXT_PUBLIC_VERCEL_URL
+    ? `https://${process.env.NEXT_PUBLIC_VERCEL_URL}`
+    : null,
+].filter(Boolean) as string[]);
+
+function isSafeRedirect(url: string, origin: string): boolean {
+  try {
+    const parsed = new URL(url, origin);
+    // Only allow same-origin redirects
+    if (parsed.origin === origin) return true;
+    // Also allow configured production hosts
+    if (ALLOWED_REDIRECT_HOSTS.has(parsed.origin)) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
 
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/dashboard";
+  const nextParam = searchParams.get("next") ?? "/dashboard";
+  const next = isSafeRedirect(nextParam, origin) ? nextParam : "/dashboard";
   const error = searchParams.get("error");
 
   if (error) {

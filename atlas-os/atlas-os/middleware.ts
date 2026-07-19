@@ -84,6 +84,7 @@ export async function middleware(request: NextRequest) {
   if (!user && isProtectedRoute(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";
+    // Use only the pathname, never the full URL, to prevent open redirect
     url.searchParams.set("redirect_to", pathname);
     return NextResponse.redirect(url);
   }
@@ -91,6 +92,9 @@ export async function middleware(request: NextRequest) {
   if (user && pathname.startsWith("/auth") && pathname !== "/auth/callback") {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
+    // Clear any user-supplied redirect params that could be malicious
+    url.searchParams.delete("redirect_to");
+    url.searchParams.delete("next");
     return NextResponse.redirect(url);
   }
 
