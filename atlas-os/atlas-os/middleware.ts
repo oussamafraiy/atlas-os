@@ -34,21 +34,24 @@ const protectedRoutePrefixes = [
   "/settings",
 ];
 
-function isPublicRoute(pathname: string): boolean {
-  if (publicRoutes.includes(pathname)) return true;
-  if (pathname.startsWith("/_next")) return true;
-  if (pathname.startsWith("/api")) return true;
-  if (pathname.startsWith("/favicon")) return true;
-  if (pathname.includes(".")) return true;
-  return false;
-}
-
 function isProtectedRoute(pathname: string): boolean {
   return protectedRoutePrefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
 export async function middleware(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
+
+  const { pathname } = request.nextUrl;
+
+  if (process.env.NODE_ENV === "development") {
+    return supabaseResponse;
+  }
+
+  // Skip auth check for public, non-auth routes to avoid slow getUser() calls
+  const isAuthRoute = pathname.startsWith("/auth") && pathname !== "/auth/callback";
+  if (!isProtectedRoute(pathname) && !isAuthRoute) {
+    return supabaseResponse;
+  }
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -79,20 +82,16 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
-
   if (!user && isProtectedRoute(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/auth/login";
-    // Use only the pathname, never the full URL, to prevent open redirect
     url.searchParams.set("redirect_to", pathname);
     return NextResponse.redirect(url);
   }
 
-  if (user && pathname.startsWith("/auth") && pathname !== "/auth/callback") {
+  if (user && isAuthRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
-    // Clear any user-supplied redirect params that could be malicious
     url.searchParams.delete("redirect_to");
     url.searchParams.delete("next");
     return NextResponse.redirect(url);

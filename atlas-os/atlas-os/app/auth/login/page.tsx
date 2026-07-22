@@ -1,19 +1,10 @@
 import { LoginForm } from "./login-form";
-import { createClient } from "@/lib/supabase/server";
-import { redirect } from "next/navigation";
 
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ redirect_to?: string; error?: string }>;
 }) {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-
-  if (data.user) {
-    redirect("/dashboard");
-  }
-
   const params = await searchParams;
 
   return (

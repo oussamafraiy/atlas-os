@@ -1,18 +1,23 @@
 import type { NextConfig } from "next";
 
+// NODE_ENV is available at config load time (dev server start or build).
+// During "next dev" → "development"; during "next build" / "next start" → "production".
+const isDev = process.env.NODE_ENV === "development";
+
 /**
- * Security headers applied to every response (including the root document and
- * static assets). CSP uses the app origin plus the Supabase project for
- * realtime/auth/data connections. Inline styles are permitted because the UI
- * relies on runtime-generated inline `style` attributes; inline scripts are
- * disallowed to contain XSS blast radius.
+ * Security headers. In development the script-src is relaxed with
+ * 'unsafe-inline' so Next.js's inline bootstrap script (self.__next_r) and
+ * RSC flight data scripts are allowed by the browser. In production the
+ * policy is kept strict — no 'unsafe-inline' — to minimise XSS surface area.
  */
 const securityHeaders = [
   {
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-eval' https://*.supabase.co",
+      isDev
+        ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.supabase.co"
+        : "script-src 'self' 'unsafe-eval' https://*.supabase.co",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https://*.supabase.co",
       "font-src 'self' data:",
@@ -51,13 +56,11 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  /* config options here */
   reactCompiler: true,
   output: "standalone",
   async headers() {
     return [
       {
-        // Apply to all routes (including statically optimized assets).
         source: "/:path*",
         headers: securityHeaders,
       },

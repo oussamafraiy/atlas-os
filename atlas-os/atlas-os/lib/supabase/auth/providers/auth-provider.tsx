@@ -27,11 +27,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    if (
+      process.env.NODE_ENV === "development" &&
+      (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
+    ) {
+      setIsLoading(false);
+      return;
+    }
+
     const supabase = createClient();
 
     supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
       setSession(initialSession);
       setUser(initialSession?.user ?? null);
+      setIsLoading(false);
+    }).catch(() => {
       setIsLoading(false);
     });
 
