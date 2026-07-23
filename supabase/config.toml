@@ -1,0 +1,34 @@
+[project]
+name = "atlas-os"
+ref = "atlas-os"
+plan = "pro"
+
+[auth]
+enabled = true
+site_url = "https://atlas-os.vercel.app"
+additional_redirect_urls = ["http://localhost:3000/**"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_protection = true
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public"]
+max_request_size = 10_000_000
+
+[db]
+migration_directory = "supabase/migrations"
+
+[api.tables]
+"knowledge_nodes" = { enabled = true, all_operations = false, select = true, insert = true, update = true, delete = true }
+"knowledge_edges" = { enabled = true, all_operations = false, select = true, insert = true, update = true, delete = true }
+"projects" = { enabled = true, all_operations = false, select = true, insert = true, update = true, delete = true }
+"tasks" = { enabled = true, all_operations = false, select = true, insert = true, update = true, delete = true }
+"roadmap_phases" = { enabled = true, all_operations = false, select = true, insert = true, update = true, delete = true }
+"roadmap_skills" = { enabled = true, all_operations = false, select = true, insert = true, update = true, delete = true }
+"focus_sessions" = { enabled = true, all_operations = false, select = true, insert = true, update = true, delete = true }
+"weekly_data" = { enabled = true, all_operations = false, select = true, insert = true, update = true, delete = true }
+"dashboard_skills" = { enabled = true, all_operations = false, select = true, insert = true, update = true, delete = true }
+"activities" = { enabled = true, all_operations = false, select = true, insert = true, update = true, delete = true }
